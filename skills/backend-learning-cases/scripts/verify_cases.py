@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверяет, что все ссылки `path:line` в отчёте о кейсах существуют."""
+"""Проверяет ссылки `path:line` и якоря внутренних ссылок в отчёте о кейсах."""
 
 import argparse
 import re
@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 
 REF = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,8}):(\d+)`")
+LINK = re.compile(r"\]\(#([^)]+)\)")
+ANCHOR = re.compile(r'<a id="([^"]+)"\s*>')
 
 
 def main() -> int:
@@ -39,7 +41,15 @@ def main() -> int:
         if number < 1 or number > total:
             problems.append(f"строка вне файла: {path}:{number} (в файле {total})")
 
-    print(f"ссылок: {len(seen)}, файлов: {len(files)}, проблем: {len(problems)}")
+    anchors = ANCHOR.findall(text)
+    targets = set(LINK.findall(text))
+    for anchor in {a for a in anchors if anchors.count(a) > 1}:
+        problems.append(f"якорь встречается больше одного раза: #{anchor}")
+    for target in sorted(targets - set(anchors)):
+        problems.append(f"нет якоря для ссылки: #{target}")
+
+    print(f"ссылок на файлы: {len(seen)}, файлов: {len(files)}, "
+          f"внутренних ссылок: {len(targets)}, проблем: {len(problems)}")
     for problem in problems:
         print(f"  {problem}")
 
